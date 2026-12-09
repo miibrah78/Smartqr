@@ -4,3 +4,4 @@ export * from './Patient';
 export * from './QueueSession';
 export * from './Booking';
 export * from './AuditLog';
+export * from './PushSubscription';

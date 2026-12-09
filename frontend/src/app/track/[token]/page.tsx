@@ -4,8 +4,10 @@ import { BellRing, CheckCircle2, Clock, MapPin, RefreshCw, WifiOff } from 'lucid
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from '@/components/Logo';
-import { Alert, Badge, Button, Card, ConfirmDialog, PageLoader } from '@/components/ui';
+import { AlertsCard } from '@/components/AlertsCard';
+import { Alert, Badge, Card, ConfirmDialog, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
+import { ringBell, startAlarm, stopAlarm, unlockAudio } from '@/lib/bell';
 import { QUEUE_STATUS_CLASS, QUEUE_STATUS_LABEL, TRACKING_LABEL, cn, fmtTime, fmtYmd } from '@/lib/format';
 import { createSocket } from '@/lib/socket';
 import type { TrackingStatus, TrackingView } from '@/lib/types';
@@ -29,8 +31,11 @@ function Tracker() {
   const [alertText, setAlertText] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [, setPermTick] = useState(0);
+  const pushOnRef = useRef(false);
   const prevStatus = useRef<TrackingStatus | null>(null);
+  const onPushChange = useCallback((on: boolean) => {
+    pushOnRef.current = on;
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -42,11 +47,23 @@ function Tracker() {
     }
   }, [token]);
 
-  // Alert when the turn gets close (banner + vibration + browser notification if allowed).
+  // Any tap on the page lets the browser play the bell later (browsers block sound before a tap).
+  useEffect(() => {
+    const unlock = () => void unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      stopAlarm();
+    };
+  }, []);
+
+  // Alert when the turn gets close: banner + vibration + bell. A browser notification is shown here only when
+  // phone notifications (push) are not on - otherwise the push message already appears.
   useEffect(() => {
     if (!view) return;
     const prev = prevStatus.current;
     prevStatus.current = view.status;
+    if (view.status !== 'your_turn') stopAlarm();
     if (prev === view.status) return;
     const text =
       view.status === 'your_turn'
@@ -58,7 +75,11 @@ function Tracker() {
     setAlertText(text);
     try {
       navigator.vibrate?.([200, 100, 200, 100, 400]);
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('SmartQ', { body: text });
+      if (view.status === 'your_turn') startAlarm();
+      else ringBell(3);
+      if (!pushOnRef.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('SmartQ', { body: text });
+      }
     } catch {
       /* notifications are best effort */
     }
@@ -100,20 +121,10 @@ function Tracker() {
     }
   }
 
-  async function enableNotifications() {
-    try {
-      await Notification.requestPermission();
-    } catch {
-      /* ignore */
-    }
-    setPermTick((n) => n + 1); // re-render so the button disappears
-  }
-
   if (!view && error) return <Alert>{error}</Alert>;
   if (!view) return <PageLoader text="Loading your token..." />;
 
   const active = ['waiting', 'almost_your_turn', 'your_turn'].includes(view.status);
-  const canNotify = typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default' && active;
 
   return (
     <>
@@ -126,7 +137,13 @@ function Tracker() {
         <div className="mb-4 flex items-start gap-2.5 rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white" role="alert">
           <BellRing className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
           <span className="flex-1">{alertText}</span>
-          <button onClick={() => setAlertText('')} className="text-white/80 underline">
+          <button
+            onClick={() => {
+              stopAlarm();
+              setAlertText('');
+            }}
+            className="text-white/80 underline"
+          >
             Dismiss
           </button>
         </div>
@@ -201,14 +218,10 @@ function Tracker() {
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Last updated {fmtTime(view.updatedAt)} - updates automatically
           </p>
-
-          {canNotify && (
-            <Button variant="outline" size="sm" className="w-full" onClick={enableNotifications}>
-              <BellRing className="h-4 w-4" aria-hidden /> Alert me when my turn is near
-            </Button>
-          )}
         </div>
       </Card>
+
+      {active && view.isToday && <AlertsCard token={token} onPushChange={onPushChange} />}
 
       <Card className="mt-4 p-5 text-sm">
         <p className="font-semibold text-secondary">{view.clinic.doctorName}</p>

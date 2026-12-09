@@ -43,4 +43,12 @@ export const env = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'SmartQ <no-reply@smartq.local>',
   },
+  /** Web Push (phone notifications). Optional: without keys only the in-page bell works. */
+  vapid: {
+    publicKey: (process.env.VAPID_PUBLIC_KEY || '').trim(),
+    privateKey: (process.env.VAPID_PRIVATE_KEY || '').trim(),
+    subject: (process.env.VAPID_SUBJECT || 'mailto:admin@example.com').trim(),
+  },
 };
+
+export const pushEnabled = !!(env.vapid.publicKey && env.vapid.privateKey);

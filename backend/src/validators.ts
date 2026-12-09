@@ -78,6 +78,24 @@ export const bookingSchema = z.object({
     .refine((v) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= 130), 'Age must be between 0 and 130'),
 });
 
+const pushEndpoint = z
+  .string()
+  .url('Invalid push endpoint')
+  .max(600)
+  .refine((u) => u.startsWith('https://'), 'Push endpoint must be https');
+
+export const pushSubscribeSchema = z.object({
+  subscription: z.object({
+    endpoint: pushEndpoint,
+    keys: z.object({
+      p256dh: z.string().min(10).max(200),
+      auth: z.string().min(10).max(100),
+    }),
+  }),
+});
+
+export const pushRemoveSchema = z.object({ endpoint: pushEndpoint });
+
 export const settingsSchema = z
   .object({
     homeBookingEnabled: z.boolean().optional(),

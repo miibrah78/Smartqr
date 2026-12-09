@@ -7,6 +7,8 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' });
 export const metadata: Metadata = {
   title: { default: 'SmartQ - Smart Doctor Queue Management', template: '%s | SmartQ' },
   description: 'Get your clinic token from home, track the queue live and arrive just in time.',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 
 export const viewport: Viewport = {

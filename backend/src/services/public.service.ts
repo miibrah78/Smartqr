@@ -1,5 +1,6 @@
 import { Booking, Clinic, ClinicDoc, Doctor, QueueSession } from '../models';
 import { ApiError } from '../utils/ApiError';
+import { ALERT_AHEAD } from '../utils/alerts';
 import { estimateWait } from '../utils/estimate';
 import { isTrackingTokenShape } from '../utils/ids';
 import { ymdInTz } from '../utils/time';
@@ -90,7 +91,7 @@ export async function getTrackingView(token: string) {
       status = 'your_turn';
       break;
     case 'waiting':
-      status = ahead <= 2 ? 'almost_your_turn' : 'waiting';
+      status = ahead <= ALERT_AHEAD ? 'almost_your_turn' : 'waiting';
       break;
     case 'completed':
       status = 'completed';

@@ -71,9 +71,28 @@ Render free instances sleep when idle; the first request after a pause can take 
 - **Privacy**: public endpoints never return mobile numbers or other patients' names. Every doctor query is scoped by the logged-in doctor's id.
 - **Time**: stored in UTC, queue days and reports use the clinic timezone (`Asia/Kolkata`).
 
-## 6. Known limits (MVP)
+## 6. Patient alerts (bell + phone notifications)
+
+On the tracking page the patient can turn on:
+
+- **Bell sound**: rings on the page when the patient is 2 patients away and rings repeatedly when it is their turn. Works with no setup, but needs the page open and one tap on "Turn on bell" (browsers block sound before a tap).
+- **Phone notifications (Web Push)**: a message with the phone's notification sound, even when the screen is off or the page is closed. Needs a VAPID key pair on the backend:
+
+```bash
+cd backend
+npm install
+npx web-push generate-vapid-keys
+```
+
+Put the two keys in the backend environment (Render -> Environment): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (e.g. `mailto:you@yourclinic.com`). Without the keys, the page shows that phone notifications are not set up and the bell still works.
+
+How it works: after every queue change the backend checks which waiting patients (who turned notifications on) are within `ALERT_AHEAD` (2) places, and sends one "almost your turn" message each, plus one "your turn" message when called. Each alert is claimed atomically in MongoDB, so it is never sent twice. Change the number in `backend/src/utils/alerts.ts`.
+
+Notes: on iPhone, notifications work only after Share -> "Add to Home Screen" and opening SmartQ from that icon (iOS 16.4+). The notification sound is the phone's own sound; a custom bell sound plays only while the page is open. SMS/WhatsApp are not included (they need a paid provider).
+
+## 7. Known limits (MVP)
 
 - One doctor = one clinic = one queue per day.
 - The per-session lock is in-memory, so run **one backend instance** (the database indexes still protect token uniqueness and the single "serving" patient if you scale out later).
-- Patient notifications are in-page (banner, vibration, browser notification while the page is open). No SMS/WhatsApp push yet.
+- Patient alerts are the in-page bell and Web Push notifications (section 6). No SMS/WhatsApp yet.
 - Logout removes the token on the device; JWTs are stateless and expire after 7 days.

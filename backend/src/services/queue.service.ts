@@ -4,6 +4,7 @@ import { emitQueueUpdate } from '../socket';
 import { ApiError } from '../utils/ApiError';
 import { newTrackingToken } from '../utils/ids';
 import { ymdInTz } from '../utils/time';
+import { notifyQueueAlerts } from './push.service';
 import { getAvgConsultMinutes } from './stats';
 
 /* -------------------------------------------------------------------------- */
@@ -92,6 +93,8 @@ export async function finalize(sessionId: Types.ObjectId): Promise<void> {
       queueStatus: session.queueStatus,
       waitingPatients: session.waitingPatients,
     });
+    // Phone notifications for patients whose turn is near. Runs in the background and never throws.
+    void notifyQueueAlerts(session._id);
   }
 }
 

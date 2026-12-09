@@ -24,6 +24,9 @@ const BookingSchema = new Schema(
     // Set while the booking is still "open" (waiting/serving/skipped), removed when completed/cancelled.
     // A partial unique index on it stops the same patient holding two open tokens in one session.
     activeKey: { type: String },
+    // Alerts are sent once per token; these flags are claimed atomically before sending.
+    notifiedAlmost: { type: Boolean, default: false },
+    notifiedTurn: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

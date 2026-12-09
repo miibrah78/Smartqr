@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { bookingLimiter, trackingLimiter } from '../middleware/rateLimit';
 import { asyncHandler } from '../utils/asyncHandler';
 import { trackingUrlFor } from '../utils/qr';
-import { bookingSchema } from '../validators';
+import { bookingSchema, pushRemoveSchema, pushSubscribeSchema } from '../validators';
 import { bookToken, cancelByPatient } from '../services/queue.service';
+import { getPushPublicKey, removePushSubscription, savePushSubscription } from '../services/push.service';
 import { findClinicBySlug, getPublicDoctorInfo, getTrackingView } from '../services/public.service';
 
 // Unauthenticated endpoints used by patients. They never return mobile numbers or other patients' data.
@@ -50,6 +51,33 @@ router.post(
     await getTrackingView(token); // validates the token shape / existence
     await cancelByPatient(token);
     res.json(await getTrackingView(token));
+  })
+);
+
+/* ------------------- phone notifications (Web Push) ------------------- */
+
+// Public VAPID key the browser needs in order to subscribe. Not a secret.
+router.get('/push/key', trackingLimiter, (_req, res) => {
+  res.json(getPushPublicKey());
+});
+
+router.post(
+  '/track/:token/push',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const { subscription } = pushSubscribeSchema.parse(req.body);
+    await savePushSubscription(String(req.params.token), subscription);
+    res.status(201).json({ ok: true });
+  })
+);
+
+router.post(
+  '/track/:token/push/remove',
+  trackingLimiter,
+  asyncHandler(async (req, res) => {
+    const { endpoint } = pushRemoveSchema.parse(req.body);
+    await removePushSubscription(String(req.params.token), endpoint);
+    res.json({ ok: true });
   })
 );
 
